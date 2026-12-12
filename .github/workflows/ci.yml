@@ -55,18 +55,17 @@ jobs:
           python-version: "3.x"
       - uses: actions/setup-node@v4
         with:
-          node-version: "node"
+          node-version: "lts/*"
           cache: npm
       - name: Install pinned browser test dependency
         run: npm ci
-      - name: Install Chromium Linux dependencies
+      - name: Verify runner-provided Chrome
+        timeout-minutes: 1
+        run: google-chrome --version
+      - name: Run real Chromium acceptance tests (Chrome channel)
         timeout-minutes: 10
-        run: npx playwright install-deps chromium
-      - name: Install pinned Chromium
-        timeout-minutes: 10
-        run: npx playwright install chromium
-      - name: Run real Chromium acceptance tests
-        timeout-minutes: 10
+        env:
+          PACKETSCOPE_BROWSER_CHANNEL: chrome
         run: npm run e2e
       - name: Upload browser artifacts on failure
         if: failure()

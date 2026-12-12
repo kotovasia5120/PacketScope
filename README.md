@@ -303,8 +303,10 @@ HEX interaction, schema export/application, editable annotations, undo/redo,
 project export/import, controlled experiment run/review/annotation/export/
 restore, independent flow scopes, and invalid project handling. Failure screenshots,
 traces, and console text are written under `test-artifacts/` (ignored by Git);
-packet contents are not written to the console artifact. CI installs Chromium
-with Linux dependencies and uploads those artifacts only on failure.
+packet contents are not written to the console artifact. Hosted CI uses the
+Ubuntu runner-provided Google Chrome (Chromium engine), reports its version,
+and runs the same suite with PACKETSCOPE_BROWSER_CHANNEL=chrome. The pinned
+Playwright test dependency remains locked; CI uploads artifacts only on failure.
 
 ## Interactive demonstration
 
