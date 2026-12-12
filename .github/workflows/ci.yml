@@ -59,9 +59,14 @@ jobs:
           cache: npm
       - name: Install pinned browser test dependency
         run: npm ci
-      - name: Install pinned Chromium and Linux dependencies
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium Linux dependencies
+        timeout-minutes: 10
+        run: npx playwright install-deps chromium
+      - name: Install pinned Chromium
+        timeout-minutes: 10
+        run: npx playwright install chromium
       - name: Run real Chromium acceptance tests
+        timeout-minutes: 10
         run: npm run e2e
       - name: Upload browser artifacts on failure
         if: failure()
