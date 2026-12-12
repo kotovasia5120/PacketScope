@@ -22,7 +22,7 @@ class BuildBackendTests(unittest.TestCase):
             )
             with zipfile.ZipFile(first_path) as wheel:
                 metadata = wheel.read("packetscope-0.2.0.dist-info/METADATA").decode("utf-8")
-                self.assertIn("Requires-Python: ==3.12.7", metadata)
+                self.assertIn("Requires-Python: >=3.11", metadata)
 
 
 if __name__ == "__main__":

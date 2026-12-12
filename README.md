@@ -1,5 +1,11 @@
 # PacketScope
 
+> Use shared `python` and `make` from PATH. Repository-local `.runtime` and
+> `.venv` interpreters are no longer selected. Version differences are allowed;
+> the minimum supported Python is 3.11. Historical benchmark versions remain
+> recorded in their original reports.
+
+
 PacketScope is a local-first, open-source workbench for reverse-engineering
 unknown binary protocols. Load synthetic or real packet captures, compare bytes,
 inspect HEX/ASCII, and record evidence-backed hypotheses without sending data to
@@ -98,9 +104,7 @@ for private evidence.
 
 ## Quick start
 
-The supported runtime is Python **3.12.7** exactly. The repository pins it in
-`.python-version`, the package metadata, the build backend, the Makefile gate,
-and the Docker image. No third-party runtime packages are required.
+The supported runtime is an installed Python **3.11 or newer**. The package metadata, build backend and Makefile enforce only that minimum. The Docker image retains its independent base-image reference. No third-party runtime packages are required.
 
 ```bash
 cp .env.example .env
@@ -114,31 +118,22 @@ file. The CLI and multipart API also accept normalized `.jsonl`, `.uart`, and
 budget retained by asynchronous jobs; individual packets are limited to 16 MiB
 and the capture to 100,000 packets.
 
-### WSL sandbox
+### Interpreter selection
 
-In the OmniRush WSL sandbox, `make test` and `make serve` automatically prefer
-the workspace-provided pinned Python 3.12.7 interpreter under `.runtime/`.
-Outside that sandbox, install Python 3.12.7 or pass its executable explicitly:
-
-```bash
-make PYTHON=/path/to/python3.12 test
-make PYTHON=/path/to/python3.12 serve
-```
-
-An explicit `PYTHON=...` value always takes precedence over automatic runtime
-detection.
+`make test` and `make serve` use shared `python` from PATH on Windows/WSL/Linux.
+An explicit `make PYTHON=/path/to/shared/python test` remains available.
+No `.runtime` or `.venv` interpreter is selected automatically.
 
 ## Clean Linux build and installation
 
-Install Python **3.12.7** before running these commands; the repository does
+Install Python **3.11 or newer** before running these commands; the repository does
 not silently substitute another interpreter. Verify the executable first:
 
 ```bash
-python3.12 --version                 # must print Python 3.12.7
-python3.12 -m venv .venv
-. .venv/bin/activate
-make PYTHON=python3.12 test
-make PYTHON=python3.12 wheel
+python --version                   # Python 3.11 or newer
+python -m pip install --user -e .
+make PYTHON=python test
+make PYTHON=python wheel
 python -m venv /tmp/packetscope-wheel-check
 /tmp/packetscope-wheel-check/bin/python -m pip install --no-index --no-deps dist/packetscope-0.2.0-py3-none-any.whl
 /tmp/packetscope-wheel-check/bin/packetscope --help
@@ -146,10 +141,10 @@ python -m venv /tmp/packetscope-wheel-check
 
 The wheel has no runtime dependencies. `requirements.lock` records that empty
 runtime set. The browser test dependency is separate and is pinned by
-`package.json`, `package-lock.json`, and `.nvmrc`:
+`package.json` and `package-lock.json`:
 
 ```bash
-nvm use                              # uses Node 22.14.0 from .nvmrc
+node --version                       # use the installed Node.js
 npm ci
 npx playwright install chromium
 npm run e2e
@@ -161,7 +156,7 @@ Docker is the reproducible Linux x86-64 path:
 
 ```bash
 docker build -t packetscope:local .
-docker run --rm --network none packetscope:local make test
+docker run --rm --network none packetscope:local python -m unittest discover -s tests -p 'test_*.py' -v
 docker run --rm -p 127.0.0.1:8765:8765 packetscope:local
 ```
 
@@ -175,11 +170,14 @@ listens on `0.0.0.0` so port forwarding works, while the documented host
 mapping binds only `127.0.0.1`. Do not publish the port to a wider interface
 unless that exposure is intentional.
 
-The Docker base image is pinned to the Linux x86-64 digest for
-`python:3.12.7-slim`. The initial `docker build` still needs access to the
-Docker registry and Debian package mirror unless those inputs are already
-cached by the machine; after the image exists, the test-container command is
-network-isolated.
+The default base is `python:3.11-slim-bookworm`. Use an existing compatible
+Python 3.11+ image via `--build-arg PYTHON_IMAGE=...` if appropriate.
+The image requires no OS package installation or third-party Python
+dependencies. The tests run the same unittest suite as host `make test`.
+With the base image available locally, use
+`docker build --pull=false --network none -t packetscope:local .`.
+Base-image resolution is still Docker's responsibility; fetching an absent
+base requires registry access. Record the actual base image ID for qualification.
 
 ## Render deployment
 
@@ -252,20 +250,25 @@ See [`docs/architecture.md`](docs/architecture.md) and
 
 ## Verification record
 
-Historical phase results are retained for context only. The current evidence
-and unresolved gates are recorded in [`docs/phase7-progress.md`](docs/phase7-progress.md).
+Current local qualification checkpoint (2026-12-12, OpenProject #144):
+base commit `bb8241d1` with working-tree changes; not a clean commit or
+hosted CI acceptance. Historical corpus metrics remain in
+[`docs/phase7-progress.md`](docs/phase7-progress.md).
 
 | Command or gate | Result |
 | --- | --- |
-| `make PYTHON=./.runtime/cpython-3.12.7-linux-x86_64-gnu/bin/python3.12 test` | **PASS** — 132 tests |
-| `python3 -m unittest discover -s tests -p 'test_*.py'` | **BLOCKED** — host Python 3.11.2 fails the pinned-runtime gate |
-| `node --check packetscope/static/app.js` plus E2E JS files | **PASS** |
-| `npm run e2e` with local Chromium server | **PASS** — 9 browser tests, including Schema V2, experiments, schema validation, and TCP reconstruction |
-| HTTP `/api/health` smoke test | **PASS** — real local server |
-| `make test` with default host `python3` | **BLOCKED** — host is 3.11.2; use the explicit pinned-runtime command above |
-| Docker build/offline container | **BLOCKED** — Docker daemon is unavailable in this environment |
+| R5PC host `make test` | **PASS** — 164 tests |
+| Browser E2E with shared Chrome and local Python server | **PASS** — 14 tests |
+| Docker build with cached Python 3.11.17 base, `--network none` | **PASS** — 164 tests |
+| Offline Linux container, `--network none` | **PASS** — 164 tests, 29.301 s |
+| Docker HTTP `/api/health` | **PASS** — 200 |
+| Browser E2E against actual Docker container | **PASS** — 14 tests, 23.6 s |
 | New GitHub Actions run | **UNVERIFIED** — no push was authorized |
-| Clean wheel build, install, and reproducibility | **PASS** — local build-backend test; CI repeats isolated wheel install/hash checks |
+| Offline wheel build, install, and reproducibility | **PASS** — two identical wheel builds, SHA-256 `7b81bec52a428f7ffada306b794b921aab7d80f1a791c4bff4024248d8c6910c` |
+
+Tested Docker image ID: `sha256:6d29036e1d6e151af81aa92fae413ee67f391e4b89ccb6dce12eb2d733e1c74a`.
+The image predates this documentation and E2E configuration update; its
+application and container build inputs are otherwise the tested working tree.
 
 The mandatory tests are offline and use only deterministic synthetic fixtures. CRC reference values and parameters are documented in [`docs/crc.md`](docs/crc.md).
 
@@ -287,6 +290,13 @@ npm ci
 npx playwright install chromium
 npm run e2e
 ```
+
+For an already running local container, set
+`PACKETSCOPE_E2E_EXTERNAL_SERVER=1` and `PACKETSCOPE_E2E_PORT` to its
+loopback-published port. Playwright then uses that server without launching
+a second Python process. Optionally select installed Chrome with
+`PACKETSCOPE_BROWSER_CHANNEL=chrome`. The external-server test remains local
+to 127.0.0.1 and should be run against disposable synthetic test data only.
 
 The suite starts the real local server, exercises both CRC demos, navigation,
 HEX interaction, schema export/application, editable annotations, undo/redo,

@@ -44,3 +44,19 @@ each parser or detector rule, including malformed and limit-boundary inputs.
 Sample captures belong to users. Do not commit real captures, secrets, private
 payloads, generated result dumps, or machine-specific absolute paths. Fixtures
 must be synthetic and minimal.
+
+## Shared development programs (user preference, 2026-10-22)
+
+Use SDKs, interpreters, compilers and external CLIs installed globally or for
+the user, resolved through PATH or shared environment variables such as GODOT4.
+Do not download or prefer copies of Python, .NET, Node, Godot, Make or similar
+programs under a project .tools, .runtime or .venv directory. Installed program
+versions may differ from historical repository references; remove exact-version
+gates and retain only minimum requirements needed by the source code.
+
+Keep application/library dependencies and Node development dependencies
+(including TypeScript, Vite and test runners) in their normal project-managed
+locations. Shared PlatformIO Core and its user package/toolchain cache are
+also appropriate; retain project board/platform/framework configuration.
+Project wrappers should orchestrate shared programs, not install private copies.
+Preserve old local tool directories until the user requests their cleanup.

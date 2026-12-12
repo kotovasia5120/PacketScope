@@ -30,7 +30,7 @@ def _metadata() -> dict[str, str]:
                 f"Name: {NAME}",
                 f"Version: {VERSION}",
                 "Summary: A local, explainable binary protocol reverse-engineering workbench.",
-                "Requires-Python: ==3.12.7",
+                "Requires-Python: >=3.11",
                 "License: MIT",
                 "Author: PacketScope contributors",
                 "",
@@ -98,10 +98,8 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None) 
 
 
 def _check() -> None:
-    if tuple(sys.version_info[:2]) != (3, 12):
-        raise SystemExit(f"PacketScope requires Python 3.12.x; found {sys.version.split()[0]}")
-    if sys.version_info[:3] != (3, 12, 7):
-        raise SystemExit(f"PacketScope reproducible image requires Python 3.12.7; found {sys.version.split()[0]}")
+    if sys.version_info < (3, 11):
+        raise SystemExit(f"PacketScope requires Python 3.11 or newer; found {sys.version.split()[0]}")
     lock = ROOT / "requirements.lock"
     if not lock.is_file():
         raise SystemExit("requirements.lock is missing")
